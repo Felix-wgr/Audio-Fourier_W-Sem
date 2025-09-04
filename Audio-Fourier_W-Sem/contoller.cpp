@@ -87,14 +87,8 @@ void Controller::createWindow() {
 }
 
 void Controller::startPort() {
-    /*std::cout << "Port: isPause ptr: " << isPause.get() << std::endl;
-    std::cout << "Port: isRunning ptr: " << isRunning.get() << std::endl;
-    std::cout << "Port: condVar ptr: " << condVar.get() << std::endl;
-    std::cout << "Port: lock ptr: " << lock.get() << std::endl;*/
     std::unique_lock<std::mutex> ul(*lock);
-    //std::cout << "Port Thread:  reached first start\n";
     condVar->wait(ul, [&]{return (!*isPause && *isRunning);});
-    //std::cout << "Starting Time: " << *startingTimeInS << std::endl;
 	port.init(menu.storage, startingTimeInS, currentTimeInS, isPause);
 	menu.setPortVariables(port.currVol, port.getInChannelCount());
 	port.streamer(port.paCallbackWindow);
@@ -114,18 +108,38 @@ void Controller::startPort() {
 }
 
 void Controller::doFFT() {
-	transformLengths = new int[inChannelCount];
-    transformedData = new std::complex<float>*[inChannelCount];
-    for (int i = 0; i < inChannelCount; ++i) {
-        std::complex<float>* temp = transform.fastFourierTransform(audioFunction, functionLength, i);
-        transformLengths[i] = transform.getLengthFFT();
-        transformedData[i] = new std::complex<float>[transformLengths[i]];
-        // Copy as much as possible, zero the rest
-        for (int j = 0; j < transformLengths[i]; ++j) {
-            transformedData[i][j] = temp[j];
-        }
-        delete[] temp;
+    transformLengths = new int[3];
+    transformedData = new std::complex<float>*[3];
+    std::complex<float>* recursive = transform.fastFourierTransform(audioFunction, functionLength, 0);
+    transformLengths[0] = transform.getLengthFFT();
+    std::complex<float>* iterative = transform.fastFourierTransformIterative(audioFunction, functionLength, 0);
+    transformLengths[1] = transform.getLengthFFT();
+    std::complex<float>* gpu = transform.fastFourierTransformGPU(audioFunction, functionLength, 0);
+    transformLengths[2] = transform.getLengthFFT();
+
+    transformedData[0] = new std::complex<float>[transformLengths[0]];
+    transformedData[1] = new std::complex<float>[transformLengths[1]];
+	transformedData[2] = new std::complex<float>[transformLengths[2]];
+
+    //std::cout << transformLengths[0] << "\t" << transformLengths[1] << "\n";
+    for (int j = 0; j < transformLengths[0]; ++j) {
+        transformedData[0][j] = recursive[j];
+        transformedData[1][j] = iterative[j];
+		transformedData[2][j] = gpu[j];
+        //std::cout << "GPU: Pos: " << j << "\tValue: " << std::abs(gpu[j]) << "\n" << "Normal: Pos: " << j << "\tValue: " << std::abs(recursive[j]) << "\n" << "Iterative: Pos: " << j << "\tValue: " << std::abs(iterative[j]) << "\n";
+        
     }
+    //for (int i = 0; i < inChannelCount; ++i) {
+    //    std::complex<float>* temp = transform.fastFourierTransformIterative(audioFunction, functionLength, i);
+    //    //std::complex<float>* temp = transform.fastFourierTransform(audioFunction, functionLength, i);
+    //    transformLengths[i] = transform.getLengthFFT();
+    //    transformedData[i] = new std::complex<float>[transformLengths[i]];
+    //    // Copy as much as possible, zero the rest
+    //    for (int j = 0; j < transformLengths[i]; ++j) {
+    //        transformedData[i][j] = temp[j];
+    //    }
+    //    delete[] temp;
+    //}
 }
 
 void Controller::doDFT() {

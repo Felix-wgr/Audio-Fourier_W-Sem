@@ -30,7 +30,7 @@ private:
 	static float frequencyBin; 
 
 	static unsigned int frequencyToPoint(float frequency);
-	static std::array<float, 2> findAmplitude(float** originalFun, std::complex<float>** transformFun, unsigned int functionNormLength, unsigned int functionTransLength, unsigned short channelCount);
+	static std::array<float, 3> findAmplitude(std::complex<float>** transformFun, unsigned int functionTransLength, unsigned short channelCount);
 	static sf::Vector2f coordinateToPixel(float x, float y, mode currMode, int viewCount);
 	static float getAverage(std::complex<float>*& data, int begin, int end);
 
@@ -46,7 +46,7 @@ public:
 	static sf::RenderWindow& createWindow();
 	static sf::RenderWindow& getWindow(){return *window;}
 	static void drawCoordinateSystem(mode currMode, int viewCount, int functionTransLength);
-	static void drawPoints(mode currMode, int viewCount, int currChannel, float** originalFun, std::complex<float>** transformFun, float amplNormal, float amplTransform, float binWidth);
+	static void drawPoints(mode currMode, int viewCount, int currChannel, float** originalFun, std::complex<float>** transformFun, float amplTransform, float binWidth);
 	static void illustrate(float** originalFun, std::complex<float>** transformFun, unsigned long functionNormLength, 
 							unsigned int functionTransLength, unsigned short channelCount);
 

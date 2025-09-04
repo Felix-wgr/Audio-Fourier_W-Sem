@@ -56,41 +56,20 @@ void View::clean(){
 }
 
 
-std::array<float,2> View::findAmplitude(float** originalFun, std::complex<float>** transformFun, unsigned int functionNormLength, unsigned int functionTransLength, unsigned short channelCount) {
-	float amplitudeNormal = 0;
-	float amplitudeTransform = 0;
-	float currentAmplitudeNormal = 0;
-	float currentAmplitudeTransform = 0;
-
-	int minLength = std::min(functionNormLength, functionTransLength);
+std::array<float,3> View::findAmplitude(std::complex<float>** transformFun, unsigned int functionTransLength, unsigned short channelCount) {
+	std::array<float, 3> amplitudeTransform = { 0, 0, 0 };
+	std::array<float, 3> currentAmplitudeTransform = { 0, 0, 0 };
+	std::array<float, 3> returnVal;
 
 	for (int i = 0; i < channelCount; ++i) {
-
-		for (int j = 0; j < minLength; ++j) {
-			currentAmplitudeNormal = std::abs(originalFun[i][j]);
-			currentAmplitudeTransform = std::abs(transformFun[i][j]);
-			if (currentAmplitudeNormal > amplitudeNormal) {
-				amplitudeNormal = currentAmplitudeNormal;
-			}
-			if (currentAmplitudeTransform > amplitudeTransform) {
-				amplitudeTransform = currentAmplitudeTransform;
-			}
-		}
-
-		for (int j = minLength; j < functionNormLength; ++j) {
-			currentAmplitudeNormal = std::abs(originalFun[i][j]);
-			if (currentAmplitudeNormal > amplitudeNormal) {
-				amplitudeNormal = currentAmplitudeNormal;
-			}
-		}
-		for (int j = minLength; j < functionTransLength; ++j) {
-			currentAmplitudeTransform = std::abs(transformFun[i][j]);
-			if (currentAmplitudeTransform > amplitudeTransform) {
-				amplitudeTransform = currentAmplitudeTransform;
+		for (int j = 0; j < functionTransLength; ++j) {
+			currentAmplitudeTransform[i] = std::abs(transformFun[i][j]);
+			if (currentAmplitudeTransform[i] > amplitudeTransform[i]) {
+				amplitudeTransform[i] = currentAmplitudeTransform[i];
 			}
 		}
 	}
-	std::array<float,2> returnVal = {amplitudeNormal, amplitudeTransform};
+	returnVal = {amplitudeTransform[0], amplitudeTransform[1], amplitudeTransform[2]};
 	return returnVal;
 }
 
@@ -195,8 +174,8 @@ float View::getAverage(std::complex<float>*& arr, int start, int end) {
 	return (std::abs(sum) / (float)(end-start+1));
 }
 
-void View::drawPoints(mode currMode, int viewCount, int currChannel, float** originalFun, std::complex<float>** transformFun, float amplNormal, float amplTransform, float binWidth) {
-	float ratioNorm = (float)(View::height * 0.9 / /*amplNormal*/ 1);
+void View::drawPoints(mode currMode, int viewCount, int currChannel, float** originalFun, std::complex<float>** transformFun, float amplTransform, float binWidth) {
+	float ratioNorm = (float)(View::height * 0.9);
 	float ratioTrans = (float)(View::height * xAxisDisToBottom / amplTransform);
 	int dotsPerWindow = View::width/View::pointWidth;
 	int dotsPerCutWindow = (View::width - View::xStart) / View::pointWidth;
@@ -288,10 +267,13 @@ void View::illustrate(float** originalFun, std::complex<float>** transformFun, u
 	}
 	window->setActive(true);
 	mode currentMode = normal;
-	std::array<float,2> amplitudes = findAmplitude(originalFun, transformFun, functionNormLength, functionTransLength, channelCount);
-	float amplNormal = amplitudes[0];
-	float amplTransform = amplitudes[1];
+	unsigned int currentChannel = 0;
+	std::array<float,3> amplTransform= findAmplitude(transformFun,  functionTransLength, /*channelCount*/3);
+	for (int i = 0; i < 3; ++i) {
+		std::cout << "Amplitude Channel " << i << ": " << amplTransform[i] << "\n";
+	}
 	unsigned int currentViewCount = 0;
+	unsigned int maxChannels = 3;
 	maxViewCountNorm = std::floor( (functionNormLength * pointWidth-(View::width-View::xStart)) / (View::width) );
 	maxViewCountTrans= std::floor( (functionTransLength * pointWidth) / (View::width-View::xStart) );
 	ViewCountRestTrans = functionTransLength- (maxViewCountTrans * (View::width-View::xStart)/2);
@@ -435,6 +417,19 @@ void View::illustrate(float** originalFun, std::complex<float>** transformFun, u
 			currentMode = transform;
 			currentViewCount = 0;
 		}
+		if(sf::Keyboard::isKeyPressed(sf::Keyboard::Key::RShift)) {
+			if(currentChannel < maxChannels-1) {
+				currentChannel++;
+				action["mousePressed"] = true;
+			}
+			std::cout << "Channel: " << currentChannel << "\n";
+		}else if(sf::Keyboard::isKeyPressed(sf::Keyboard::Key::LShift)) {
+			if(currentChannel > 0) {
+				currentChannel--;
+				action["mousePressed"] = true;
+			}
+			std::cout << "Channel: " << currentChannel << "\n";
+		}
 
 		//Zeichnen
 
@@ -443,7 +438,7 @@ void View::illustrate(float** originalFun, std::complex<float>** transformFun, u
 		if (currentMode == transform) {
 			button.draw(0.f, 0.f, View::xStart, View::xStart / 2.f);
 		}
-		drawPoints(currentMode, currentViewCount, 0, originalFun, transformFun, amplNormal, amplTransform, button.getValue());
+		drawPoints(currentMode, currentViewCount, currentChannel, originalFun, transformFun, amplTransform[currentChannel], button.getValue());
 		window->display();
 
 		if (action["mousePressed"]) {
