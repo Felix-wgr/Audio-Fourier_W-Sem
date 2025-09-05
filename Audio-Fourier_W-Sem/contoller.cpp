@@ -121,20 +121,20 @@ void Controller::doFourierTransform() {
     transformedData[0] = transform.fastFourierTransformGPU(audioFunction, functionLength, 0);
     transformLengths[0] = transform.getLengthFFT();
     t.stopTimer();
-    std::cout << "Time GPU: " << t.getCurrentDuration() << "ms\n";
+    std::cout << "Time GPU: " << t.getCurrentDuration() << " ms\n";
     //Recursive FFT:
     t.startTimer();
     transformedData[2] = transform.fastFourierTransform(audioFunction, functionLength, 0);
     transformLengths[2] = transform.getLengthFFT();
     t.stopTimer();
-    std::cout << "Time recursive: " << t.getCurrentDuration() << "ms\n";
+    std::cout << "Time recursive: " << t.getCurrentDuration() << " ms\n";
 
-    ////Iterative FFT:
+    //Iterative FFT:
     t.startTimer();
     transformedData[1] = transform.fastFourierTransformIterative(audioFunction, functionLength, 0);
     transformLengths[1] = transform.getLengthFFT();
     t.stopTimer();
-    std::cout << "Time iterative: " << t.getCurrentDuration() << "ms\n";
+    std::cout << "Time iterative: " << t.getCurrentDuration() << " ms\n";
 }
 
 void Controller::graph() {
