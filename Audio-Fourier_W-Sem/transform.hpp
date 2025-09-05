@@ -54,7 +54,7 @@ public:
     FourierTransform(float frequencyStep, float endFrequency);
     FourierTransform();
     ~FourierTransform();
-    std::complex<float>** discreteFourierTransform(float** function, long functionLength, short inChannelCount);
+    std::complex<float>* discreteFourierTransform(float** function, long functionLength, short channel);
     std::complex<float>* fastFourierTransform(float** function, long functionLength, short channel);
     std::complex<float>* fastFourierTransformIterative(float** function, long functionLength, short channel);
 	std::complex<float>* fastFourierTransformGPU(float** function, long functionLength, short channel);
@@ -77,5 +77,4 @@ private:
 	std::complex<float>** matrixMultiplication(std::complex<float>** matrix1, std::complex<float>** matrix2, int rows1, int cols1, int cols2);
     std::complex<float>** twiddleMatrix(int size, int n);
 	std::complex<float>* twiddleMatrixMultiplication(std::complex<float>* matrix, int size, int originalSize);
-    
 };

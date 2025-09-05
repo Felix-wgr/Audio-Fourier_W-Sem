@@ -32,20 +32,14 @@ int FourierTransform::getLengthFFT() {
     return lengthFFT;
 }
 
-std::complex<float>** FourierTransform::discreteFourierTransform(float** audioFunction, long functionLength, short inChannelCount) {
-    std::complex<float>** resultFunction = new std::complex<float>*[inChannelCount];
-    for (int i = 0; i < inChannelCount; ++i) {
-        resultFunction[i] = new std::complex<float>[(int)(endFrequency / frequencyStep) + 1];
-    }
-    //std::complex<float>* resultFunction = new std::complex<float>[(int)(endFrequency / frequencyStep) + 1];
+std::complex<float>* FourierTransform::discreteFourierTransform(float* audioFunction, long functionLength, short channel) {
+    std::complex<float>* resultFunction = new std::complex<float>[functionLength];
     std::complex<float> imaginary(0.f, 1.f);
-    for (int channel = 0; channel < inChannelCount; ++channel) {
-        for (int x_Value = 0; x_Value * frequencyStep < endFrequency; x_Value++) {
-            resultFunction[channel][x_Value] = 0;
-            for (int sumCounter = 0; sumCounter < functionLength - 1; sumCounter++) {
-                resultFunction[channel][x_Value] += audioFunction[channel][sumCounter] * std::exp(-2 * PI_F * imaginary * ((float)sumCounter) * (x_Value * frequencyStep));
-            }
-            //resultFunction[x_Value] *= (float)(1/SAMPLE_RATE);
+    float N = static_cast<float>(functionLength);
+    for (int k = 0; k < N; k++) {
+        resultFunction[k] = 0;
+        for (int n = 0; n < N - 1; n++) {
+            resultFunction[k] += audioFunction[n] * std::exp(-2 * PI_F * imaginary * static_cast<float>(k * n) / N);
         }
     }
     return resultFunction;
@@ -328,5 +322,3 @@ std::complex<float>** FourierTransform::twiddleMatrix(int size, int n) {
     }
     return twiddle;
 }
-
-

@@ -90,4 +90,3 @@ private:
 	static Menu instance;
 
 };
-

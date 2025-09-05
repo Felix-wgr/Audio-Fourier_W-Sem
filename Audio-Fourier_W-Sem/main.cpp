@@ -14,10 +14,6 @@
 #include <Windows.h> 
 #include "visual_storage.hpp"
 
-void readVal(float& val) {
-    std::cout << val << "\n";
-}
-
 int main() {
    Controller controller;
    controller.createWindow();
@@ -33,9 +29,5 @@ int main() {
    else {
        std::cout << "Reset\n";
    }
-
    return 0;
 }
-
-
-

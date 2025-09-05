@@ -56,4 +56,3 @@ Element* End::next() {
 bool End::isEnd() {
     return true;
 }
-
