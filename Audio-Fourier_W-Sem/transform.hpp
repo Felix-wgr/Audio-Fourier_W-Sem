@@ -40,14 +40,14 @@ struct Complex {
         return Complex(cosf(-2.f * PI_F * k / size), sinf(-2.f * PI_F * k / size));
     }
 
-    __host__ __device__ float abs() const { return sqrtf(pow(real, 2.f) + pow(imag, 2.f)); }
+    __host__ __device__ float abs() const { return sqrtf(real * real + imag * imag); }
 
     std::complex<float> toStdComplex() {
         return std::complex<float>(real, imag);
     }
 };
 
-__global__ void fftDevice(Complex* result, int size, int sizeNum, int currStage);
+__global__ void fftDevice(Complex* result, int size, int sizeNum, int i);
 
 class FourierTransform {
 public:

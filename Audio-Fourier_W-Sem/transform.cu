@@ -128,20 +128,26 @@ std::complex<float>* FourierTransform::fastFourierTransformIterative(float** fun
         float hann = 0.5f * (1.0f - cos(2.0f * PI_F *i / (functionLength - 1)));
         filledFunction[i] = function[channel][i] * hann;
     }
-    std::complex<float>* result = floatToStdComplex(orderList(filledFunction, (long)(sizeNum-1.f), functionLength), lengthFFT);
-    
+    for (int i = functionLength; i < lengthFFT; ++i) {
+        filledFunction[i];
+    }
+    std::complex<float>* result = floatToStdComplex(orderList(filledFunction, (long)(sizeNum), functionLength), lengthFFT);
+    delete[] filledFunction;
+    filledFunction = nullptr;
+
     std::complex<float> twiddle;
     std::complex<float> imaginary(0.f, 1.f);
     std::complex<float> bufferEven;
     std::complex<float> bufferOdd;
     int blockAddOn;
-    for (long i = 0; i < sizeNum - 1; ++i) {
-        long packageNum = std::pow(2, sizeNum - i - 1);
-        long packageLength = lengthFFT / packageNum;
-        for (long j = 0; j < packageNum / 2; ++j) {
+
+    for (long i = 0; i < sizeNum; ++i) {
+        long packageLength = std::pow(2, i + 1);
+        long packageNum = lengthFFT / packageLength;
+        for (long j = 0; j < packageNum; ++j) {
             for (long k = 0; k < packageLength / 2; ++k) {
                 twiddle = std::exp(-2.f * PI_F *imaginary * static_cast<float>(k) / static_cast<float>(packageLength));
-                blockAddOn = j * packageLength * 2;
+                blockAddOn = j * packageLength;
                 bufferEven = result[k + blockAddOn];
                 bufferOdd = result[k + blockAddOn + packageLength / 2];
 
@@ -157,26 +163,25 @@ std::complex<float>* FourierTransform::fastFourierTransformGPU(float** function,
     std::cout << "Cuda FFT started\n";
     this->sizeNum = std::ceil(log2(functionLength));
     this->lengthFFT = pow(2.f, sizeNum);
+
     float* filledFunction = new float[lengthFFT];
     for (int i = 0; i < functionLength; ++i) {
-        float hann = 0.5f * (1.0f - cos(2.0f * PI_F *i / (lengthFFT - 1)));
+        float hann = 0.5f * (1.0f - cos(2.0f * PI_F * i / (functionLength - 1)));
         filledFunction[i] = function[channel][i] * hann;
     }
-    Complex* result = floatToComplex(orderList(filledFunction, (long)(sizeNum-1), functionLength), lengthFFT);
-    /*for (int i = 0; i < originalLength; ++i) {
-        std::cout << "Real: " << result[i].real() << "\tImaginary: " << result[i].imag() << "\n";
-    }*/
-    Complex twiddle;
+    for (int i = functionLength; i < lengthFFT; ++i) {
+        filledFunction[i] = 0;
+    }
+
+    Complex* result = floatToComplex(orderList(filledFunction, (long)sizeNum, functionLength), lengthFFT);
+    
     Complex* devData;
-    Complex imaginary(0.f, 1.f);
-    Complex bufferEven;
-    Complex bufferOdd;
-    int blockAddOn;
+    
     cudaMalloc(&devData, sizeof(Complex) * lengthFFT);
     cudaMemcpy(devData, result, sizeof(Complex) * lengthFFT, cudaMemcpyHostToDevice);
     for (long i = 0; i < sizeNum; ++i) {    //-1 ja nein?
-        long packageNum = 1 << (sizeNum - i - 1);
-        long packageLength = lengthFFT / packageNum;
+        long packageLength = 1 << (i + 1);
+        long packageNum = lengthFFT / packageLength;
 
         int numThreads = (packageNum / 2) * packageLength; //sollte automatisch abrunden
         int blockSize = 256;
@@ -187,6 +192,7 @@ std::complex<float>* FourierTransform::fastFourierTransformGPU(float** function,
     }
     cudaMemcpy(result, devData, sizeof(Complex) * lengthFFT, cudaMemcpyDeviceToHost);
     cudaFree(devData);
+
     std::complex<float>* returnVal = new std::complex<float>[lengthFFT];
 	std::cout << "Cuda FFT ended\n";
     for (int i = 0; i < lengthFFT; ++i) {
@@ -194,27 +200,29 @@ std::complex<float>* FourierTransform::fastFourierTransformGPU(float** function,
     }
     delete[] result;
     result = nullptr;
+    delete[] filledFunction;
+    filledFunction = nullptr;
     return returnVal;
 }
 
-__global__ void fftDevice(Complex* result, int size, int sizeNum, int currStage) {
+__global__ void fftDevice(Complex* result, int size, int sizeNum, int i) {
     int threadIndex = threadIdx.x + blockIdx.x * blockDim.x;
 
-    long packageNum = 1 << (sizeNum - currStage - 1);
-    long packageLength = size / packageNum;
+    long packageLength = 1 << (i + 1);
+    long packageNum = size / packageLength;
     long maxIterations = (packageNum / 2) * packageLength;
 
     //Sicherung weil ich im letzen Block aufrunde
     if (threadIndex >= maxIterations) return;
     //j,k Loop
-    long j = threadIndex / packageLength;
-    long k = threadIndex % packageLength;
+    long j = threadIndex / (packageLength / 2);
+    long k = threadIndex % (packageLength / 2);
     //Butterflyoperations
-    long blockAddOn = j * packageLength * 2;
+    long blockAddOn = j * packageLength;
     int evenIndex = k + blockAddOn;
     int oddIndex = evenIndex + packageLength / 2;
 
-    Complex twiddle = Complex::twiddle(k, packageLength/2); //packageLength
+    Complex twiddle = Complex::twiddle(k, packageLength); //packageLength
     Complex bufferEven = result[evenIndex];
     Complex bufferOdd = result[oddIndex];
 
@@ -236,14 +244,6 @@ float* FourierTransform::orderList(float* data, long length, long functionLength
         newPos = currNum.to_ulong();
         if (i < functionLength) {
             sortedList[newPos] = data[i];
-        }
-    }
-    for (int i = 0; i < lengthFFT; ++i) {
-        if (std::abs(sortedList[i]) > 10000.f) {
-            std::cout << "FFT Length: " << lengthFFT << "\n";
-            std::cout << "Function Length: " << functionLength << "\n";
-            std::cout << "Pos " << i << ":\t" << sortedList[i] << "\n";
-            std::cout << "Pos reverted: " << mirror(i, length).to_ulong() << "\n";
         }
     }
     return sortedList;
