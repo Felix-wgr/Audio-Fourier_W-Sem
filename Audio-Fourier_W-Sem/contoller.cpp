@@ -13,12 +13,14 @@ Timer::Timer(std::shared_ptr<std::atomic<bool>> isPause, std::shared_ptr<std::mu
 	this->lock = std::make_unique<std::unique_lock<std::mutex>>(*lock);
     this->condVar = condVar;
 	this->isRunning = isRunning;
-	this->duration = std::chrono::duration<float>(0);
+	this->duration = std::chrono::duration<float, std::milli>(0);
 }
-Timer::~Timer() {}
+
 void Timer::startTimer() {
     this->start = std::chrono::high_resolution_clock::now();
+    duration = std::chrono::duration<float>::zero();
 }
+
 void Timer::startTimerSynchronized() {
     std::cout << "Reached 1 \n";
     condVar->wait(*(this->lock), [=]() {
@@ -33,10 +35,12 @@ float Timer::getDurationSynchronized() {
 	this->duration = end - start;
 	return duration.count();
 }
+
 void Timer::stopTimer() {
     this->end = std::chrono::high_resolution_clock::now();
 	this->duration = end - start;
 }
+
 float Timer::getCurrentDuration(){
     return duration.count();
 }
@@ -51,6 +55,7 @@ Controller::Controller() : view(View::Get()), port(AudioPort::Get()), menu(Menu:
     this->isPause = std::make_shared<std::atomic<bool>>(true);
     this->isRunning = std::make_shared<std::atomic<bool>>(false);;
 	this->portFinished = std::make_shared<std::atomic<bool>>(false);
+    this->portFinished = std::make_shared<std::atomic<bool>>(false);
     this->lock = std::make_shared<std::mutex>();
     this->condVar = std::make_shared<std::condition_variable>();
 }
@@ -89,16 +94,14 @@ void Controller::createWindow() {
 void Controller::startPort() {
     std::unique_lock<std::mutex> ul(*lock);
     condVar->wait(ul, [&]{return (!*isPause && *isRunning);});
-	port.init(menu.storage, startingTimeInS, currentTimeInS, isPause);
+	port.init(menu.storage, startingTimeInS, currentTimeInS, isPause, portIsCompleted);
 	menu.setPortVariables(port.currVol, port.getInChannelCount());
 	port.streamer(port.paCallbackWindow);
   //  if (!port.isComplete) {
-		//condVar->wait(ul, [&] {return !*isPause && *isRunning; });
-		//port.init(menu.storage, startingTimeInS, currentTimeInS, isPause); 
+  //      std::cout << "reached\n";
+		//condVar->wait(ul, [&] {return !*isPause && *isRunning; }); 
 		//port.calcTime();
   //      port.streamer(port.paCallbackWindow);
-  //      
-  //     // wait --> resume
   //  }
 	this->audioFunction = port.getFunction();
 	this->functionLength = port.getFunctionLength();
@@ -107,48 +110,35 @@ void Controller::startPort() {
 	*portFinished = true;
 }
 
-void Controller::doFFT() {
-    transformLengths = new int[3];
-    transformedData = new std::complex<float>*[3];
-    std::complex<float>* recursive = transform.fastFourierTransform(audioFunction, functionLength, 0);
+void Controller::doFourierTransform() {
+    inChannelCount = 3;
+
+    transformLengths = new int[inChannelCount];
+    transformedData = new std::complex<float>*[inChannelCount];
+    Timer t; 
+    //GPU FFT:
+    t.startTimer();
+    transformedData[0] = transform.fastFourierTransformGPU(audioFunction, functionLength, 0);
     transformLengths[0] = transform.getLengthFFT();
-    std::complex<float>* iterative = transform.fastFourierTransformIterative(audioFunction, functionLength, 0);
-    transformLengths[1] = transform.getLengthFFT();
-    std::complex<float>* gpu = transform.fastFourierTransformGPU(audioFunction, functionLength, 0);
+    t.stopTimer();
+    std::cout << "Time GPU: " << t.getCurrentDuration() << "ms\n";
+    //Recursive FFT:
+    t.startTimer();
+    transformedData[2] = transform.fastFourierTransform(audioFunction, functionLength, 0);
     transformLengths[2] = transform.getLengthFFT();
+    t.stopTimer();
+    std::cout << "Time recursive: " << t.getCurrentDuration() << "ms\n";
 
-    transformedData[0] = new std::complex<float>[transformLengths[0]];
-    transformedData[1] = new std::complex<float>[transformLengths[1]];
-	transformedData[2] = new std::complex<float>[transformLengths[2]];
-
-    //std::cout << transformLengths[0] << "\t" << transformLengths[1] << "\n";
-    for (int j = 0; j < transformLengths[0]; ++j) {
-        transformedData[0][j] = recursive[j];
-        transformedData[1][j] = iterative[j];
-		transformedData[2][j] = gpu[j];
-        //std::cout << "GPU: Pos: " << j << "\tValue: " << std::abs(gpu[j]) << "\n" << "Normal: Pos: " << j << "\tValue: " << std::abs(recursive[j]) << "\n" << "Iterative: Pos: " << j << "\tValue: " << std::abs(iterative[j]) << "\n";
-        
-    }
-    //for (int i = 0; i < inChannelCount; ++i) {
-    //    std::complex<float>* temp = transform.fastFourierTransformIterative(audioFunction, functionLength, i);
-    //    //std::complex<float>* temp = transform.fastFourierTransform(audioFunction, functionLength, i);
-    //    transformLengths[i] = transform.getLengthFFT();
-    //    transformedData[i] = new std::complex<float>[transformLengths[i]];
-    //    // Copy as much as possible, zero the rest
-    //    for (int j = 0; j < transformLengths[i]; ++j) {
-    //        transformedData[i][j] = temp[j];
-    //    }
-    //    delete[] temp;
-    //}
-}
-
-void Controller::doDFT() {
-
+    ////Iterative FFT:
+    t.startTimer();
+    transformedData[1] = transform.fastFourierTransformIterative(audioFunction, functionLength, 0);
+    transformLengths[1] = transform.getLengthFFT();
+    t.stopTimer();
+    std::cout << "Time iterative: " << t.getCurrentDuration() << "ms\n";
 }
 
 void Controller::graph() {
     View& view = View::Get();
     view.init(*(this->window), port.getSampleRate());
-    std::cout << "Controller: " << transformLengths[0] << std::endl;
     view.illustrate(audioFunction, transformedData, functionLength, transformLengths[0], inChannelCount);
 }

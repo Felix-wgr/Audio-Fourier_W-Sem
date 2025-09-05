@@ -31,7 +31,7 @@ PaError AudioPort::err = paNoError;
 std::shared_ptr<double> AudioPort::currentTime;
 unsigned long AudioPort::counter = 0;
 std::shared_ptr<std::atomic<bool>> AudioPort::isPause; 
-std::atomic<bool> AudioPort::isComplete;
+std::shared_ptr<std::atomic<bool>> AudioPort::isComplete;
 float** AudioPort::function = nullptr;
 float* AudioPort::currVol = nullptr;
 
@@ -44,12 +44,12 @@ AudioPort& AudioPort::Get() {
     return instance;
 }
 
-void AudioPort::init(VisualStorage<float>* storage, std::shared_ptr<double> startingTimeInS, std::shared_ptr<double> currTime, std::shared_ptr<std::atomic<bool>> isPause){
+void AudioPort::init(VisualStorage<float>* storage, std::shared_ptr<double> startingTimeInS, std::shared_ptr<double> currTime, std::shared_ptr<std::atomic<bool>> isPause, std::shared_ptr<std::atomic<bool>> isComplete){
 	AudioPort::time = startingTimeInS;
 	AudioPort::storage = storage;
 	AudioPort::currentTime = currTime;
     AudioPort::isPause = isPause;
-    AudioPort::isComplete = false;
+    AudioPort::isComplete = isComplete;
     err = Pa_Initialize(); //gibt error zurück
     checkErr(err);
     AudioPort::device = selectDevice();
@@ -82,6 +82,7 @@ void AudioPort::calcTime() {
     double newTime = rest / (sampleRate * 0.001);
 	*currentTime = newTime;
 	*AudioPort::time = newTime;
+    std::cout << "funLen: " << funLen << "\tRest: " << rest << "\tnewTime: " << newTime << "\n";
 }
 
 void AudioPort::checkErr(PaError err) {
@@ -341,9 +342,9 @@ int AudioPort::paCallbackWindow(
     
     if (*isPause) {
         std::cout << "Pause called" << std::endl;
-        isComplete = false;
-        Pa_StopStream(AudioPort::stream);
-        return paComplete;
+        *isComplete = false;
+        //Pa_StopStream(AudioPort::stream);
+        return paAbort;
     }
     return paContinue;
 }

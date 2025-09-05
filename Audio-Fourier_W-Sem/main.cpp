@@ -23,7 +23,7 @@ int main() {
    portThread.detach();
    controller.menu.startMenu();
    if (controller.menu.startDecidingScreen()) {
-	   controller.doFFT();
+	   controller.doFourierTransform();
 	   controller.graph();
    }
    else {

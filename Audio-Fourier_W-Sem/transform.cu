@@ -1,7 +1,6 @@
 ﻿#include <iostream>
 #include "cuda_runtime.h"
 #include "device_launch_parameters.h"
-#include <portaudio.h>
 #include <complex>
 #include <string.h>
 #include "transform.hpp"
@@ -11,35 +10,18 @@
 
 #define PI_F 3.14159265358979323846f
 
-
-FourierTransform::FourierTransform(float frequencyStep, float endFrequency) :frequencyStep(frequencyStep), endFrequency(endFrequency) {}
-FourierTransform::FourierTransform() : frequencyStep(1), endFrequency(22000) {}
-FourierTransform::~FourierTransform() {}
-
-float FourierTransform::getFrequencyStep() const {
-    return frequencyStep;
-}
-void FourierTransform::setFrequencyStep(float step) {
-    frequencyStep = step;
-}
-float FourierTransform::getEndFrequency() const {
-    return endFrequency;
-}
-void FourierTransform::setEndFrequency(float freq) {
-    endFrequency = freq;
-}
 int FourierTransform::getLengthFFT() {
     return lengthFFT;
 }
 
-std::complex<float>* FourierTransform::discreteFourierTransform(float* audioFunction, long functionLength, short channel) {
+std::complex<float>* FourierTransform::discreteFourierTransform(float** audioFunction, long functionLength, short channel) {
     std::complex<float>* resultFunction = new std::complex<float>[functionLength];
     std::complex<float> imaginary(0.f, 1.f);
     float N = static_cast<float>(functionLength);
     for (int k = 0; k < N; k++) {
         resultFunction[k] = 0;
         for (int n = 0; n < N - 1; n++) {
-            resultFunction[k] += audioFunction[n] * std::exp(-2 * PI_F * imaginary * static_cast<float>(k * n) / N);
+            resultFunction[k] += audioFunction[channel][n] * std::exp(-2 * PI_F * imaginary * static_cast<float>(k * n) / N);
         }
     }
     return resultFunction;
@@ -223,7 +205,6 @@ __global__ void fftDevice(Complex* result, int size, int sizeNum, int i) {
     result[evenIndex] = bufferEven + twiddle * bufferOdd;
     result[oddIndex] = bufferEven - twiddle * bufferOdd;
 }
-
 
 float* FourierTransform::orderList(float* data, long length, long functionLength) {
     float* sortedList = new float[lengthFFT];

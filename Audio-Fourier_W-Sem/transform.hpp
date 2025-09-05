@@ -51,22 +51,15 @@ __global__ void fftDevice(Complex* result, int size, int sizeNum, int i);
 
 class FourierTransform {
 public:
-    FourierTransform(float frequencyStep, float endFrequency);
-    FourierTransform();
-    ~FourierTransform();
+    FourierTransform() = default;
+    ~FourierTransform() = default;
     std::complex<float>* discreteFourierTransform(float** function, long functionLength, short channel);
     std::complex<float>* fastFourierTransform(float** function, long functionLength, short channel);
     std::complex<float>* fastFourierTransformIterative(float** function, long functionLength, short channel);
 	std::complex<float>* fastFourierTransformGPU(float** function, long functionLength, short channel);
-    float getFrequencyStep() const;
-    void setFrequencyStep(float step);
-    float getEndFrequency() const;
-    void setEndFrequency(float freq);
     int getLengthFFT();
 
 private:
-    float frequencyStep;
-    float endFrequency;
     int lengthFFT;
     int sizeNum;
 	std::complex<float>* fftHelper(float* function, int size);

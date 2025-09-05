@@ -385,15 +385,16 @@ void Menu::startMenu() {
 			condVar->notify_all();
 		}
 
-		draw(currPhase);
-
 		if(!action["hasStarted"]) {
 		}
 		else {
-			timeButtonVal = *startingTimeInS - *currentTimeInS;
-			//std::cout << "Time Button Value: " << timeButtonVal << std::endl;
-			timeButton->setValue(static_cast<float>(timeButtonVal));
+			//timeButtonVal = *startingTimeInS - *currentTimeInS;
+			////std::cout << "Time Button Value: " << timeButtonVal << std::endl;
+			//timeButton->setValue(static_cast<float>(timeButtonVal));
 		}
+
+		draw(currPhase);
+
 		if (action["hasStarted"] && *portFinished) {
 				break;
 		}

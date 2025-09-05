@@ -7,9 +7,6 @@
 #include <unordered_map>
 #include <stdexcept>
 
-
-
-
 View::View() {}
 View::~View() {}
 View& View::Get() {
@@ -56,10 +53,14 @@ void View::clean(){
 }
 
 
-std::array<float,3> View::findAmplitude(std::complex<float>** transformFun, unsigned int functionTransLength, unsigned short channelCount) {
-	std::array<float, 3> amplitudeTransform = { 0, 0, 0 };
-	std::array<float, 3> currentAmplitudeTransform = { 0, 0, 0 };
-	std::array<float, 3> returnVal;
+std::vector<float> View::findAmplitude(std::complex<float>** transformFun, unsigned int functionTransLength, unsigned short channelCount) {
+	std::vector<float> amplitudeTransform(channelCount);
+	std::vector<float> currentAmplitudeTransform(channelCount);
+	
+	for (int i = 0; i < channelCount; ++i) {
+		amplitudeTransform[i] = 0.f;
+		currentAmplitudeTransform[i] = 0.f;
+	}
 
 	for (int i = 0; i < channelCount; ++i) {
 		for (int j = 0; j < functionTransLength; ++j) {
@@ -69,8 +70,7 @@ std::array<float,3> View::findAmplitude(std::complex<float>** transformFun, unsi
 			}
 		}
 	}
-	returnVal = {amplitudeTransform[0], amplitudeTransform[1], amplitudeTransform[2]};
-	return returnVal;
+	return amplitudeTransform;
 }
 
 sf::Vector2f View::coordinateToPixel(float x, float y, mode currMode, int viewCount) {
@@ -268,12 +268,9 @@ void View::illustrate(float** originalFun, std::complex<float>** transformFun, u
 	window->setActive(true);
 	mode currentMode = normal;
 	unsigned int currentChannel = 0;
-	std::array<float,3> amplTransform= findAmplitude(transformFun,  functionTransLength, /*channelCount*/3);
-	for (int i = 0; i < 3; ++i) {
-		std::cout << "Amplitude Channel " << i << ": " << amplTransform[i] << "\n";
-	}
+	std::vector<float> amplTransform= findAmplitude(transformFun,  functionTransLength, channelCount);
 	unsigned int currentViewCount = 0;
-	unsigned int maxChannels = 3;
+
 	maxViewCountNorm = std::floor( (functionNormLength * pointWidth-(View::width-View::xStart)) / (View::width) );
 	maxViewCountTrans= std::floor( (functionTransLength * pointWidth) / (View::width-View::xStart) );
 	ViewCountRestTrans = functionTransLength- (maxViewCountTrans * (View::width-View::xStart)/2);
@@ -418,7 +415,7 @@ void View::illustrate(float** originalFun, std::complex<float>** transformFun, u
 			currentViewCount = 0;
 		}
 		if(sf::Keyboard::isKeyPressed(sf::Keyboard::Key::RShift)) {
-			if(currentChannel < maxChannels-1) {
+			if(currentChannel < channelCount-1) {
 				currentChannel++;
 				action["mousePressed"] = true;
 			}

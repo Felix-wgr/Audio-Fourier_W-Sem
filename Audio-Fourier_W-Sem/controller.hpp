@@ -16,12 +16,13 @@ struct Timer {
     
     Timer() = default;
     Timer(std::shared_ptr<std::atomic<bool>> isPause, std::shared_ptr<std::mutex> lock, std::shared_ptr<std::condition_variable> condVar, std::shared_ptr<std::atomic<bool>> isRunning);
-    ~Timer();
+    ~Timer() = default;
     void startTimer();
     void startTimerSynchronized();
     void stopTimer();
     float getDurationSynchronized();
 	float getCurrentDuration();
+   
 private:
     std::shared_ptr<std::atomic<bool>> isPause;
 	std::shared_ptr<std::condition_variable> condVar;
@@ -35,8 +36,7 @@ public:
     ~Controller();
     void initMenu();
     void startPort();
-    void doDFT();
-    void doFFT();
+    void doFourierTransform();
     void graph();
     void createWindow();
 	Menu& menu;
@@ -58,6 +58,7 @@ private:
 	std::shared_ptr<std::atomic<bool>> portFinished;
     std::shared_ptr<std::mutex> lock;
     std::shared_ptr<std::condition_variable> condVar;
+    std::shared_ptr<std::atomic<bool>> portIsCompleted;
     int *transformLengths;
     int functionLength;
 	int inChannelCount;
