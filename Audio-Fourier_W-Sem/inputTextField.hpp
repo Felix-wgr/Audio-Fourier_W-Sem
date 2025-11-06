@@ -15,8 +15,8 @@ private:
 	std::string label; 
 	T value;
 	T step;
-	int posX;
-	int posY;
+	float posX;
+	float posY;
 	float width;
 	float height;
 	float devidingRatioVert;
@@ -24,7 +24,8 @@ private:
 	T minValue;
 	T maxValue;
 
-	sf::Color color;
+	sf::Color primaryColor;
+	sf::Color secondaryColor;
 	sf::RenderWindow* window;
 	sf::RectangleShape field;
 	sf::RectangleShape verticalLine;
@@ -38,7 +39,7 @@ private:
 	sf::Text* labelText;
 	sf::Text* valueText;
 	
-	void setter(int posX, int posY, float width, float height) {
+	void setter(float posX, float posY, float width, float height) {
 		if (width <= 1.f || height <= 1.f || posX < 0 || posY < 0) {
 			std::cout << "Height: " << height << "\tWidth: " << width << "\tPosX: " << posX << "\tPosY: " << posY << std::endl;
 			throw std::invalid_argument("Width, height, posX and posY must be positive");
@@ -58,7 +59,7 @@ private:
 		this->field.setOutlineThickness(outlineThickness);
 		this->field.setOutlineColor(sf::Color::Black);
 		this->field.setPosition({ (float)posX, (float)posY });
-		this->field.setFillColor(color);
+		this->field.setFillColor(primaryColor);
 
 		this->verticalLine.setSize({ 1.f, this->field.getSize().y });
 		this->verticalLine.setPosition({ (float)(posX + this->field.getSize().x * (1.f - this->devidingRatioHoriz)), (float)posY});
@@ -70,7 +71,7 @@ private:
 		float disToBorder = 0.1f*field.getSize().x*devidingRatioHoriz;
 		this->upArrowBackground.setSize({ this->field.getSize().x * devidingRatioHoriz - disToBorder*2.f - outlineThickness*2.f, std::floor((this->field.getSize().y / 2.f)) - disToBorder*2.f - outlineThickness*2.f});
 		this->upArrowBackground.setPosition({ posX + this->field.getSize().x * (1.f - devidingRatioHoriz) + disToBorder + outlineThickness, posY + disToBorder + outlineThickness});
-		this->upArrowBackground.setFillColor(sf::Color(100, 100, 100));
+		this->upArrowBackground.setFillColor(secondaryColor);
 		this->upArrowBackground.setOutlineThickness(outlineThickness);
 		this->upArrowBackground.setOutlineColor(sf::Color::Black);
 
@@ -79,7 +80,7 @@ private:
 		float x = upArrow.getRadius() * (float)(1.f - sin(std::numbers::pi*30.0/180.0));
 		this->upArrow.setPosition({ this->upArrowBackground.getPosition().x + arrDis + outlineThickness, this->upArrowBackground.getPosition().y + arrDis + outlineThickness + x/2.f});
 		this->upArrow.setPointCount(3);
-		this->upArrow.setFillColor(sf::Color(130,130,130));
+		this->upArrow.setFillColor(primaryColor);
 		this->upArrow.setOutlineThickness(outlineThickness);
 		this->upArrow.setOutlineColor(sf::Color::Black);
 
@@ -88,7 +89,7 @@ private:
 		this->devidingLine.setFillColor(sf::Color::Black);
 
 		this->downArrowBackground.setSize({ this->field.getSize().x * devidingRatioHoriz - disToBorder*2.f - outlineThickness*2.f, std::floor((this->field.getSize().y/2.f))- disToBorder*2.f - outlineThickness*2.f});
-		this->downArrowBackground.setFillColor(sf::Color(100, 100, 100));
+		this->downArrowBackground.setFillColor(secondaryColor);
 		this->downArrowBackground.setPosition({ posX + this->field.getSize().x * (1.f - devidingRatioHoriz) + disToBorder + outlineThickness, posY + (float)std::floor(this->field.getSize().y/2.f) + disToBorder + outlineThickness});
 		this->downArrowBackground.setOutlineThickness(outlineThickness);
 		this->downArrowBackground.setOutlineColor(sf::Color::Black);
@@ -97,29 +98,99 @@ private:
 		this->downArrow.setPosition({ 2.f*this->downArrow.getRadius() + this->upArrowBackground.getPosition().x + arrDis + outlineThickness, 2.f*this->downArrow.getRadius() + this->downArrowBackground.getPosition().y + arrDis + outlineThickness - x/2.f});
 		this->downArrow.setPointCount(3);
 		this->downArrow.setRotation(sf::degrees(180));
-		this->downArrow.setFillColor(sf::Color(130, 130, 130));
+		this->downArrow.setFillColor(primaryColor);
 		this->downArrow.setOutlineThickness(outlineThickness);
 		this->downArrow.setOutlineColor(sf::Color::Black);
 
+		this->labelText->setCharacterSize(fittingCharSizeV1(labelCopy, *(this->labelText), { this->field.getSize().x * (1.f - this->devidingRatioHoriz), this->field.getSize().y * (1.f - devidingRatioVert) }, 1.f));
 		sf::FloatRect bounds = this->labelText->getLocalBounds();
-		this->labelText->setCharacterSize(fittingCharSizeV1(labelCopy, *(this->labelText), { this->field.getSize().x * (1.f - this->devidingRatioHoriz), this->field.getSize().y * (1.f - this->devidingRatioVert) }, 1.f));
 		this->labelText->setOrigin({ bounds.position.x + bounds.size.x / 2.f, bounds.position.y + bounds.size.y / 2.f });
 		this->labelText->setPosition({ posX  + (this->field.getSize().x * (1.f-devidingRatioHoriz)) / 2.f, posY + (this->field.getSize().y * (1.f - devidingRatioVert)) / 2.f});
 		this->labelText->setFillColor(sf::Color::Black);
 
-		bounds = this->valueText->getLocalBounds();
 		this->valueText->setCharacterSize(fittingCharSizeV2(valueTextS, *(this->valueText), {this->field.getSize().x * (1.f - this->devidingRatioHoriz), this->field.getSize().y * this->devidingRatioVert}, 2.f));
+		bounds = this->valueText->getLocalBounds();
 		this->valueText->setOrigin({ bounds.position.x + bounds.size.x / 2.f, bounds.position.y + bounds.size.y / 2.f });
 		this->valueText->setPosition({ posX + (this->field.getSize().x * (1.f - devidingRatioHoriz)) / 2.f, posY + this->field.getSize().y*(1.f-devidingRatioVert) + (this->field.getSize().y * devidingRatioVert) / 2.f});
 		this->valueText->setFillColor(sf::Color::Black);
-
 	}
-
 
 public:
 	InputTextField(){
 		labelText = nullptr;
 		valueText = nullptr;
+	}
+
+	InputTextField(const std::string& label, T startingVal, T step, sf::RenderWindow& window, sf::Color primaryColor, sf::Color secondaryColor) 
+		: primaryColor(primaryColor), secondaryColor(secondaryColor), value(startingVal), step(step){
+		this->window = &window;
+		this->label = label;
+		minValue= startingVal;
+
+		InputTextField<T>::devidingRatioHoriz = 0.25f;
+		InputTextField<T>::devidingRatioVert = 0.6f;
+		sf::Font font;
+		if (!font.openFromFile("C:\\Windows\\Fonts\\Arial.ttf")) {
+			throw std::runtime_error("Font could not be loaded");
+		}
+		this->font = font;
+		valueText = new sf::Text(this->font);
+		labelText = new sf::Text(this->font);
+	}
+
+	InputTextField(const std::string& label, sf::RenderWindow& window, T startingVal, T step, float posX, float posY, float width, float height, sf::Color primaryColor, sf::Color secondaryColor) : InputTextField(label, startingVal, step, window, primaryColor, secondaryColor) {
+		this->posX = posX;
+		this->posY = posY;
+		this->width = width;
+		this->height = height;
+	}
+
+	~InputTextField() {
+		if(labelText != nullptr){
+			delete labelText;
+		}
+		if(valueText != nullptr){
+			delete valueText;
+		}
+	}
+
+	InputTextField& operator=(const InputTextField& other) {
+		if (this == &other) return *this; // Selbstzuweisungsschutz
+
+		if (labelText) { delete labelText; labelText = nullptr; }
+		if (valueText) { delete valueText; valueText = nullptr; }
+
+		label = other.label;
+		value = other.value;
+		step = other.step;
+		posX = other.posX;
+		posY = other.posY;
+		width = other.width;
+		height = other.height;
+		devidingRatioVert = other.devidingRatioVert;
+		devidingRatioHoriz = other.devidingRatioHoriz;
+		minValue = other.minValue;
+		maxValue = other.maxValue;
+		primaryColor = other.primaryColor;
+		secondaryColor = other.secondaryColor;
+		window = other.window;
+		field = other.field;
+		verticalLine = other.verticalLine;
+		horizontalLine = other.horizontalLine;
+		upArrowBackground = other.upArrowBackground;
+		downArrowBackground = other.downArrowBackground;
+		devidingLine = other.devidingLine;
+		upArrow = other.upArrow;
+		downArrow = other.downArrow;
+		font = other.font;
+
+		// Neue Ressourcen anlegen
+		labelText = new sf::Text(*other.labelText);
+		valueText = new sf::Text(*other.valueText);
+		labelText->setFont(font);        
+		valueText->setFont(font);
+
+		return *this;
 	}
 
 	float fittingCharSizeV1(const std::string& text, sf::Text& textBox, sf::Vector2f rect, float disToBorder) {
@@ -164,41 +235,6 @@ public:
 		return textBox.getCharacterSize();
 	}
 
-	InputTextField(const std::string& label, T startingVal, T step, sf::RenderWindow& window, sf::Color color) 
-		: color(color), value(startingVal), step(step){
-		this->window = &window;
-		this->label = label;
-		minValue= startingVal;
-
-		InputTextField<T>::devidingRatioHoriz = 0.25f;
-		InputTextField<T>::devidingRatioVert = 0.6f;
-		sf::Font font;
-		if (!font.openFromFile("C:\\Windows\\Fonts\\Arial.ttf")) {
-			throw std::runtime_error("Font could not be loaded");
-		}
-		this->font = font;
-		valueText = new sf::Text(this->font);
-		labelText = new sf::Text(this->font);
-		
-	}
-
-	InputTextField(const std::string& label, sf::RenderWindow& window, T startingVal, T step, int posX, int posY, float width, float height, sf::Color color) : InputTextField(label, startingVal, step, window, color) {
-		this->posX = posX;
-		this->posY = posY;
-		this->width = width;
-		this->height = height;
-	}
-
-	~InputTextField() {
-		if(labelText != nullptr){
-			delete labelText;
-		}
-		if(valueText != nullptr){
-			delete valueText;
-		}
-	}
-
-
 	void setValue(T newVal) { 
 		if (newVal < minValue) {
 			return;
@@ -226,7 +262,6 @@ public:
 		}
 		value += step;
 	}
-
 	void down() {
 		if ((value - step) < minValue) {
 			return;
@@ -247,7 +282,7 @@ public:
 		return writingZone;
 	}
 
-	void draw(int posX, int posY, float width, float height) {
+	void draw(float posX, float posY, float width, float height) {
 		setter(posX, posY, width, height);
 		createButton();
 		window->draw(field);

@@ -4,6 +4,7 @@
 #include <numbers>
 #include <unordered_map>
 #include <functional>
+#include "textField.hpp"
 
 StartStopButton::StartStopButton(sf::RenderWindow& window) : window(&window) {}
 
@@ -37,7 +38,12 @@ void StartStopButton::createStartStopButton(float posX, float posY, float radius
 	}
 }
 
-TextButton::TextButton(sf::RenderWindow& window, std::string text) : window(&window), text(text) {}
+TextButton::TextButton(sf::RenderWindow& window, std::string text) : window(&window), text(text) {
+	fillColor = sf::Color(150, 150, 150);
+	outlineColor = sf::Color::Black;
+}
+
+TextButton::TextButton(sf::RenderWindow& window, std::string text, sf::Color fillColor, sf::Color outlineColor) : window(&window), text(text), fillColor(fillColor), outlineColor(outlineColor) {}
 
 void TextButton::createTextButton(float posX, float posY, float width, float height) {
 	sf::Font font;
@@ -46,12 +52,13 @@ void TextButton::createTextButton(float posX, float posY, float width, float hei
 	}
 	this->textButton.setSize({width, height});
 	this->textButton.setPosition({posX, posY});
-	this->textButton.setFillColor(sf::Color(150, 150, 150));
+	this->textButton.setFillColor(fillColor);
 	this->textButton.setOutlineThickness(1.f);
-	this->textButton.setOutlineColor(sf::Color::Black);
+	this->textButton.setOutlineColor(outlineColor);
 
 	sf::Text buttonText(font, sf::String(text), 20);
-	buttonText.setCharacterSize(helper.fittingCharSizeV1(text, buttonText, TextButton::textButton.getSize(), 0.1f));
+	this->charSize = helper.fittingCharSizeV1(text, buttonText, TextButton::textButton.getSize(), 0.1f);
+	buttonText.setCharacterSize(charSize);
 	buttonText.setFillColor(sf::Color::Black);
 	sf::FloatRect bounds = buttonText.getLocalBounds();
 	buttonText.setOrigin({bounds.position.x + bounds.size.x / 2.f, bounds.position.y + bounds.size.y / 2.f});
@@ -61,8 +68,31 @@ void TextButton::createTextButton(float posX, float posY, float width, float hei
 	window->draw(buttonText);
 }
 
+void TextButton::createTextButtonCustom(float posX, float posY, float width, float height, int charSize) {
+	sf::Font font;
+	if (!font.openFromFile("C:\\Windows\\Fonts\\Arial.ttf")) {
+		throw std::runtime_error("Font could not be loaded");
+	}
+	this->textButton.setSize({ width, height });
+	this->textButton.setPosition({ posX, posY });
+	this->textButton.setFillColor(fillColor);
+	this->textButton.setOutlineThickness(1.f);
+	this->textButton.setOutlineColor(outlineColor);
+
+	sf::Text buttonText(font, sf::String(text), 20);
+	buttonText.setCharacterSize(charSize);
+	buttonText.setFillColor(sf::Color::Black);
+	sf::FloatRect bounds = buttonText.getLocalBounds();
+	buttonText.setOrigin({ bounds.position.x + bounds.size.x / 2.f, bounds.position.y + bounds.size.y / 2.f });
+	buttonText.setPosition({ posX + textButton.getSize().x / 2.f, posY + textButton.getSize().y / 2.f });
+
+	window->draw(this->textButton);
+	window->draw(buttonText);
+}
+
 float Menu::xStart;
 float Menu::pointWidth = 2.f;
+float Menu::buttonDis = 0.025f;
 
 unsigned short Menu::height;
 unsigned short Menu::width;	
@@ -114,7 +144,10 @@ void Menu::init(sf::RenderWindow& window, AudioPort& port, std::shared_ptr<doubl
 	Menu::width = std::abs((short)window.getSize().x);
 	Menu::startStopButton = new StartStopButton (*Menu::window);
 	Menu::resetButton = new TextButton (*Menu::window, "Reset");
-	Menu::timeButton = new InputTextField<float> ("Time in s", 0.f, 0.5f, *Menu::window, sf::Color(150, 150, 150));
+	sf::Color primaryColor(150, 150, 150);
+	sf::Color secondaryColor(113, 113, 111);
+	sf::Color thirdColor(190, 190, 190);
+	Menu::timeButton = new InputTextField<float>("Time in s", 0.f, 0.5f, *Menu::window, primaryColor, secondaryColor);
 	Menu::port = &port;
 	Menu::storage = new VisualStorage<float>(1000);
 }
@@ -133,11 +166,13 @@ InputTextField<float>& Menu::getTimeButton(){
 	return *timeButton;
 }
 
-void Menu::checkEvents(std::string& buttonInput, phase& currPhase, bool isStartingMenu) {
+bool Menu::checkEvents(std::string& buttonInput, phase& currPhase, bool isStartingMenu) {
 	while (const std::optional event = window->pollEvent()) {
 		if (event->is<sf::Event::Closed>()) {
+			*portFinished = false;
 			*isRunning = false;
 			window->close();
+			return false;
 		}
 		else if (event->is<sf::Event::Resized>()) {
 			sf::View view(sf::FloatRect({ 0.f, 0.f }, sf::Vector2f(window->getSize()))); //1. Parameter gibt Position an
@@ -152,6 +187,7 @@ void Menu::checkEvents(std::string& buttonInput, phase& currPhase, bool isStarti
 					//std::cout << "Char typed: " << static_cast<char>(textEntered->unicode) << std::endl;
 					if (textEntered->unicode == '\n') {
 						action["isWriting"] = false;
+						action["hasWritten"] = false;
 					}
 					if (textEntered->unicode == '\b') {
 						if (!buttonInput.empty()) {
@@ -168,7 +204,7 @@ void Menu::checkEvents(std::string& buttonInput, phase& currPhase, bool isStarti
 						action["hasWritten"] = true;
 						action["dotPressed"] = true;
 					}
-					if (textEntered->unicode == ' ') {
+					if (textEntered->unicode == ' ' && timeButton->getValue() != 0.f) {	
 						currPhase = (currPhase == running) ? pause : running;
 						*isPause = (currPhase == pause);
 						action["hasStarted"] = true;
@@ -177,28 +213,27 @@ void Menu::checkEvents(std::string& buttonInput, phase& currPhase, bool isStarti
 			}
 		}
 	}
+	return true;
 }
 
 void Menu::checkMouseEvents(phase& currPhase) {
 	if (sf::Mouse::isButtonPressed(sf::Mouse::Button::Left)) {
 		sf::Vector2i mousePos = sf::Mouse::getPosition(*window);
-		if (sqrt(pow(mousePos.x - startStopButton->startStopButton.getPosition().x, 2) + pow(mousePos.y - startStopButton->startStopButton.getPosition().y, 2)) < startStopButton->startStopButton.getRadius()) {
-			//std::cout << "CurrPhase before: " << currPhase << "\n";
-			//std::cout << "isPause before: " << *isPause << "\n";
+		if (sqrt(pow(mousePos.x - startStopButton->startStopButton.getPosition().x, 2) + pow(mousePos.y - startStopButton->startStopButton.getPosition().y, 2)) < startStopButton->startStopButton.getRadius() && timeButton->getValue() != 0 && !action["hasStarted"]) {
 			currPhase = (currPhase == running) ? pause : running;
 			*isPause = (currPhase == pause);
-			//std::cout << "CurrPhase after: " << currPhase << "\n";
-			//std::cout << "isPause after: " << *isPause << "\n";
-
 			action["hasStarted"] = true;
 			action["mousePressed"] = true;
 		}
 		else {
 			//Reset Button
-			if (mousePos.x >= resetButton->textButton.getPosition().x && mousePos.x <= (resetButton->textButton.getPosition().x + resetButton->textButton.getSize().x) && mousePos.y >= resetButton->textButton.getPosition().y && mousePos.y <= (resetButton->textButton.getPosition().y + resetButton->textButton.getSize().y)) {
+			if (mousePos.x >= resetButton->textButton.getPosition().x && mousePos.x <= (resetButton->textButton.getPosition().x + resetButton->textButton.getSize().x) && mousePos.y >= resetButton->textButton.getPosition().y && mousePos.y <= (resetButton->textButton.getPosition().y + resetButton->textButton.getSize().y) && !action["hasStarted"]) {
+				std::cout << "Reset Button Pressed\n";
 				action["hasStarted"] = false;
+				action["hasWritten"] = false;
 				action["mousePressed"] = true;
 				*isPause = true;
+				timeButton->setValue(0.f);
 				currPhase = pause;
 			}
 		}
@@ -224,17 +259,20 @@ void Menu::checkMouseEvents(phase& currPhase) {
 				action["isWriting"] = false;
 			}
 		}
+		action["hasWritten"] = false;
 	}
 }
 
 void Menu::draw(phase currPhase) {
 	window->clear(sf::Color::White);
-	timeButton->draw(0.f, 0.f, window->getSize().x * 0.1f, window->getSize().y * 0.1f);
-	startStopButton->createStartStopButton(0.1f * width, 0.1f * height, 0.05f * std::min(width, height), currPhase);
-	resetButton->createTextButton(0.1f * width, 0.2f * height, 0.1f * width, 0.05f * height);
 	drawCoordinateSystem();
+
+	timeButton->draw(buttonDis * xStart * width, 2.f * buttonDis * xStart * width, xStart * width * (1.f - 2.f * buttonDis), xStart * width / 2.f);
+	if (!action["hasStarted"]) {
+		startStopButton->createStartStopButton(0.5f * xStart * width - 0.075f * std::min(width, height), 0.05f * std::min(width, height) + xStart * width / 2.f, 0.075f * std::min(width, height), currPhase);
+		resetButton->createTextButton(buttonDis * xStart * width, 0.45f * height, xStart * width - 2 * buttonDis * xStart * width, 0.1f * height);
+	}
 	if (!*isPause) {
-		//displayVolume(width / 2.f, height / 2.f, 8.f, 100.f);
 		drawPoints(*storage);
 	}
 	window->display();
@@ -299,8 +337,6 @@ void Menu::drawPoints(VisualStorage<float>& storage) {
 	storage.loop(drawPointsHelper);
 }
 
-
-
 void Menu::displayVolume(float posX, float posY, float height, float width) {
 	float newHeight = height;
 	float newWidth = width;
@@ -346,17 +382,18 @@ void Menu::startMenu() {
 		storage.push(0.f);
 	}
 
-	/*std::cout << "Menu: isPause ptr: " << isPause.get() << std::endl;
-	std::cout << "Menu: isRunning ptr: " << isRunning.get() << std::endl;
-	std::cout << "Menu: condVar ptr: " << condVar.get() << std::endl;*/
-
 	while (window->isOpen()) {
 		action["isWriting"] = false;
 		action["dotPressed"] = false;
 		action["keyPressed"] = false;
 		action["mousePressed"] = false;
 		
-		Menu::checkEvents(buttonInput, currPhase, true);
+
+		if (!Menu::checkEvents(buttonInput, currPhase, true)) {
+			*portFinished = false;
+			return;
+		}
+
 		Menu::checkMouseEvents(currPhase);
 
 		if (action["hasWritten"]) {
@@ -372,10 +409,12 @@ void Menu::startMenu() {
 			timeButton->setValue(buttonInputNum);
 		}
 
+
 		if (!action["hasWritten"] && !action["isWriting"]) {
 			buttonInput = "";
 			action["dotPressed"] = false;
 		}
+
 		if(!*isPause){
 			//std::cout << "isRunning: " << *isRunning << "\tportFinished: " << *portFinished << "\tisPause: " << *isPause << std::endl;
 			//auto fun = [&] {return !*isPause && *isRunning; };
@@ -396,7 +435,7 @@ void Menu::startMenu() {
 		draw(currPhase);
 
 		if (action["hasStarted"] && *portFinished) {
-				break;
+			break;
 		}
 
 		if (action["mousePressed"]) {
@@ -405,7 +444,12 @@ void Menu::startMenu() {
 		if (action["keyPressed"]) {
 			sf::sleep(sf::milliseconds(50));
 		}
+
+		if(action["isWriting"]) {
+			action["hasWritten"] = false;
+		}
 	}
+	*Menu::portFinished = true;
 }
 
 bool Menu::startDecidingScreen() {

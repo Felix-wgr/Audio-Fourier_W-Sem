@@ -35,13 +35,15 @@ public:
     Controller();
     ~Controller();
     void initMenu();
+    void initController();
     void startPort();
     void doFourierTransform();
-    void graph();
+    bool graph();
     void createWindow();
 	Menu& menu;
     float** audioFunction;
 	std::complex<float>** transformedData;
+	std::shared_ptr<std::atomic<bool>> portFinished;
 
 private:
 
@@ -55,7 +57,6 @@ private:
 
     std::shared_ptr<std::atomic<bool>>isPause;
 	std::shared_ptr<std::atomic<bool>> isRunning;
-	std::shared_ptr<std::atomic<bool>> portFinished;
     std::shared_ptr<std::mutex> lock;
     std::shared_ptr<std::condition_variable> condVar;
     std::shared_ptr<std::atomic<bool>> portIsCompleted;

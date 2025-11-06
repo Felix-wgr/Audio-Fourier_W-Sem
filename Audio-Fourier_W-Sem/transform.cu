@@ -6,6 +6,8 @@
 #include "transform.hpp"
 #include <numbers>
 #include <bitset>
+#include <vector>
+#include <array>
 #include <crt/host_defines.h>
 
 #define PI_F 3.14159265358979323846f
@@ -14,14 +16,18 @@ int FourierTransform::getLengthFFT() {
     return lengthFFT;
 }
 
-std::complex<float>* FourierTransform::discreteFourierTransform(float** audioFunction, long functionLength, short channel) {
+std::complex<float>* FourierTransform::discreteFourierTransform
+(float** audioFunction, long functionLength, short channel) {
     std::complex<float>* resultFunction = new std::complex<float>[functionLength];
     std::complex<float> imaginary(0.f, 1.f);
-    float N = static_cast<float>(functionLength);
+    float N = static_cast<float>(functionLength) - 1.f;
     for (int k = 0; k < N; k++) {
         resultFunction[k] = 0;
-        for (int n = 0; n < N - 1; n++) {
-            resultFunction[k] += audioFunction[channel][n] * std::exp(-2 * PI_F * imaginary * static_cast<float>(k * n) / N);
+		resultFunction[k] += (0.5f * (audioFunction[channel][0] + 
+            audioFunction[channel][(int)N]));
+        for (int n = 1; n < N; n++) {
+            resultFunction[k] += audioFunction[channel][n] * 
+                std::exp(-2 * PI_F * imaginary * static_cast<float>(k * n) / N);
         }
     }
     return resultFunction;
@@ -29,28 +35,27 @@ std::complex<float>* FourierTransform::discreteFourierTransform(float** audioFun
 
 std::complex<float>* FourierTransform::fastFourierTransform(float** function, long functionLength, short channel) {
     int power2 = std::ceil((std::log((float)functionLength) / std::log(2.f)));
-    int size = std::pow(2, power2);     // size entspricht N
+    int size = std::pow(2, power2);     
     this->lengthFFT = size;
     std::complex<float> imaginary(0.f, 1.f);
     float* filledFunction = new float[size];
     for (int i = 0; i < functionLength; ++i) {
         float hann = 0.5f * (1.0f - cos(2.0f * PI_F * i / (functionLength - 1)));
         filledFunction[i] = function[channel][i] * hann;
-        //filledFunction[i] = function[channel][i];
     }
     for (int i = functionLength; i < size; ++i) {
         filledFunction[i] = 0;
     }
     
-    float* funEven = new float[std::ceil((float)size / 2.f)];
-    float* funOdd = new float[std::ceil((float)size / 2.f)];
+    std::vector<float>funEven(size / 2);
+    std::vector<float> funOdd(size / 2);
 
     for (int i = 0; i < size / 2; ++i) {
         funEven[i] = filledFunction[2 * i];
         funOdd[i] = filledFunction[2 * i + 1];
     }
-    std::complex<float>* even = fftHelper(funEven, size / 2);
-    std::complex<float>* odd = fftHelper(funOdd, size / 2);
+    std::vector<std::complex<float>> even = fftHelper(funEven, size / 2);
+    std::vector<std::complex<float>> odd = fftHelper(funOdd, size / 2);
     std::complex<float>* result= new std::complex<float>[size];
     
     for (int i = 0; i < size; ++i) {
@@ -60,39 +65,35 @@ std::complex<float>* FourierTransform::fastFourierTransform(float** function, lo
     for (int k = 0; k < size / 2; ++k) {
         std::complex<float> twiddle = std::exp(-2.0f * PI_F * imaginary * (float)k / (float)size); 
         result[k] = even[k] + twiddle * odd[k];
-        result[k + size/ 2] = even[k] - twiddle * odd[k];       //- wegen negativen Frequenzen (Symmetrie von e^-ix)
+        result[k + size/2] = even[k] - twiddle * odd[k];       //- wegen negativen Frequenzen (Symmetrie von e^-ix)
     }
 
     return result;
 }
 
-std::complex<float>* FourierTransform::fftHelper(float* function, int size) {
-    std::complex<float>* result = nullptr;
+std::vector<std::complex<float>> FourierTransform::fftHelper(std::vector<float>& function, int size) {
+    std::vector<std::complex<float>> result(size);
 	std::complex<float> imaginary(0.f, 1.f);
     if (size <= 2) {
-		result = new std::complex<float>[2];
+        result.resize(2);
 		result[0] = function[0] + function[1];
         result[1] = function[0] - function[1];
 		return result;
     }
-    float* funEven = new float[size / 2];
-    float* funOdd = new float[size / 2];
+	std::vector <float> funEven(size/2);
+	std::vector <float> funOdd(size/2);
+   
     for (int i = 0; i < size / 2; i++) {
         funEven[i] = function[2*i];
         funOdd[i] = function[2*i+1];
     }
-	std::complex<float>* even = fftHelper(funEven,size/2);
-	std::complex<float>* odd = fftHelper(funOdd, size/2);
-	result = new std::complex<float>[size];
+	std::vector<std::complex<float>> even = fftHelper(funEven,size/2);
+	std::vector<std::complex<float>> odd = fftHelper(funOdd, size/2);
     for (int k = 0; k < size / 2; ++k) {
-        std::complex<float> twiddle = std::exp(-2.0f * PI_F * imaginary * (float)k / (float)/*originalSize*/ size);
+        std::complex<float> twiddle = std::exp(-2.0f * PI_F * imaginary * (float)k / (float)size);
         result[k] = even[k] + twiddle * odd[k];
         result[k + size / 2] = even[k] - twiddle * odd[k];
     }
-    delete[] even;
-    delete[] odd;
-    delete[] funEven;
-    delete[] funOdd;
     return result;
 }
 
@@ -100,7 +101,7 @@ std::complex<float>* FourierTransform::fastFourierTransformIterative(float** fun
     this->sizeNum = std::ceil(log2(functionLength));
     this->lengthFFT = pow(2.f, sizeNum);
     float* filledFunction = new float[lengthFFT];
-    for (int i = 0; i < functionLength; ++i) {
+    for (int i = functionLength-1; i >= 0; --i) {
         float hann = 0.5f * (1.0f - cos(2.0f * PI_F *i / (functionLength - 1)));
         filledFunction[i] = function[channel][i] * hann;
     }
@@ -155,7 +156,7 @@ std::complex<float>* FourierTransform::fastFourierTransformGPU(float** function,
     
     cudaMalloc(&devData, sizeof(Complex) * lengthFFT);
     cudaMemcpy(devData, result, sizeof(Complex) * lengthFFT, cudaMemcpyHostToDevice);
-    for (long i = 0; i < sizeNum; ++i) {    //-1 ja nein?
+    for (long i = 0; i < sizeNum - 1; ++i) {    //-1 ja nein?
         long packageLength = 1 << (i + 1);
         long packageNum = lengthFFT / packageLength;
 
@@ -189,7 +190,9 @@ __global__ void fftDevice(Complex* result, int size, int sizeNum, int i) {
     long maxIterations = (packageNum / 2) * packageLength;
 
     //Sicherung weil ich im letzen Block aufrunde
-    if (threadIndex >= maxIterations) return;
+    if (threadIndex >= maxIterations) { 
+        return; 
+    }
     //j,k Loop
     long j = threadIndex / (packageLength / 2);
     long k = threadIndex % (packageLength / 2);

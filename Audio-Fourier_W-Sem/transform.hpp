@@ -4,6 +4,7 @@
 #include <complex>
 #include <string.h>
 #include <math.h>
+#include <vector>
 #include <bitset>
 #include <crt/host_defines.h>
 
@@ -62,7 +63,7 @@ public:
 private:
     int lengthFFT;
     int sizeNum;
-	std::complex<float>* fftHelper(float* function, int size);
+	std::vector<std::complex<float>> fftHelper(std::vector<float>& function, int size);
     float* orderList(float* data, long length, long functionLength);
     std::bitset<sizeof(long) * 8> mirror(std::bitset<sizeof(long) * 8> val, int end);
     std::complex<float>* floatToStdComplex(float* arr, long length);

@@ -67,9 +67,6 @@ void AudioPort::init(VisualStorage<float>* storage, std::shared_ptr<double> star
     }
     setInputParameters(device);
     setOutputParameters(device);
-    for (int i = 0; i < AudioPort::inChannelCount; ++i) {
-        function[i] = new float[AudioPort::sampleRate * (*time) + 10]();
-    }
 	currVol = new float[AudioPort::inChannelCount];
     for(int i = 0; i < AudioPort::inChannelCount; ++i) {
         currVol[i] = 0.0f;
@@ -185,14 +182,19 @@ void AudioPort::terminate() {
 }
 
 void AudioPort::cleanUp() {
-    for (int i = 0; i < AudioPort::inChannelCount; ++i) {
-        delete[] function[i];
-		function[i] = nullptr;
+    if (AudioPort::function != nullptr) {
+        for (int i = 0; i < AudioPort::inChannelCount; ++i) {
+            delete[] function[i];
+            function[i] = nullptr;
+        }
+        delete[] function;
+        function = nullptr;
     }
-    delete[] function;
-    function = nullptr;
-	delete[] currVol;
-	currVol = nullptr;
+
+    if (AudioPort::currVol != nullptr) { 
+        delete[] currVol;
+        currVol = nullptr;
+    }
 }
 
 void AudioPort::setInputParameters(int device) {
@@ -325,25 +327,34 @@ int AudioPort::paCallbackWindow(
     if (input == nullptr) { return paContinue; }
 
     float average = 0.f;
+    unsigned long max_samples = (sampleRate * (*time));
+
     for (unsigned long i = 0; i < framesPerBuffer * inChannelCount; i += inChannelCount) {
+
+        if (AudioPort::counter >= max_samples) {
+            return paComplete; 
+        }
+
         for (unsigned short j = 0; j < inChannelCount; j++) {
             AudioPort::function[j][AudioPort::counter] = input[i + j];
             currVol[j] = max(currVol[j], std::abs(input[i + j]));
             average += std::abs(currVol[j]);
         }
         ++AudioPort::counter;
-        /*average /= inChannelCount;
-        AudioPort::storage->push(average);
-        average = 0.f;*/
     }
 	average /= (inChannelCount * framesPerBuffer);
 	AudioPort::storage->push(average);
     average = 0.f;
     
+    if (AudioPort::counter >= max_samples) {
+        *isComplete = true;
+        return paComplete; 
+    }
+
     if (*isPause) {
         std::cout << "Pause called" << std::endl;
         *isComplete = false;
-        //Pa_StopStream(AudioPort::stream);
+        Pa_StopStream(AudioPort::stream);
         return paAbort;
     }
     return paContinue;
