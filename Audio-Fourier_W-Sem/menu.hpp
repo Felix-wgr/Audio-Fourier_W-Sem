@@ -20,11 +20,16 @@ private:
 
 struct TextButton {
 	TextButton(sf::RenderWindow& window, std::string text);
+	TextButton(sf::RenderWindow& window, std::string text, sf::Color fillColor, sf::Color outlineColor);
 	void createTextButton(float posX, float posY, float width, float height);
+	void createTextButtonCustom(float posX, float posY, float width, float height, int charSize);
 	sf::RectangleShape textButton;
+	int charSize = 0;
 private:
 	std::string text;
 	InputTextField<float> helper;
+	sf::Color fillColor;
+	sf::Color outlineColor;
 	sf::RenderWindow* window;
 
 };
@@ -55,7 +60,7 @@ public:
 
 private:
 
-	static void checkEvents(std::string& buttonInput, phase& currPhase, bool isStartingMenu);
+	static bool checkEvents(std::string& buttonInput, phase& currPhase, bool isStartingMenu);
 	static void checkMouseEvents(phase& currPhase);
 	static void displayVolume(float posX, float posY, float height, float width);
 	static void drawCoordinateSystem();
@@ -63,6 +68,7 @@ private:
 	static void draw(phase currPhase);
 
 	static float xStart;
+	static float buttonDis;
 	static float pointWidth;
 
 	static std::shared_ptr<double> startingTimeInS;
@@ -90,4 +96,3 @@ private:
 	static Menu instance;
 
 };
-

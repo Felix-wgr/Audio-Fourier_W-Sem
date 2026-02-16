@@ -43,13 +43,13 @@ public:
     static unsigned long counter;
     static float** function;
     static float* currVol;
-    static std::atomic<bool> isComplete;
+    static std::shared_ptr<std::atomic<bool>> isComplete;
 
     AudioPort(const AudioPort&) = delete;
     AudioPort();
     ~AudioPort();
     static AudioPort& Get();
-    static void init(VisualStorage<float>* storage, std::shared_ptr<double> timeInS, std::shared_ptr<double> currTime, std::shared_ptr<std::atomic<bool>> isPause);
+    static void init(VisualStorage<float>* storage, std::shared_ptr<double> timeInS, std::shared_ptr<double> currTime, std::shared_ptr<std::atomic<bool>> isPause, std::shared_ptr<std::atomic<bool>> isComplete);
     static void calcTime();
     static void streamer(PaStreamCallback* callback);
     static void terminate();

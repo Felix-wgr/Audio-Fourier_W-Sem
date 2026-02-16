@@ -14,28 +14,30 @@
 #include <Windows.h> 
 #include "visual_storage.hpp"
 
-void readVal(float& val) {
-    std::cout << val << "\n";
-}
-
 int main() {
-   Controller controller;
-   controller.createWindow();
-   controller.initMenu();
-   std::thread portThread(&Controller::startPort, &controller);
-   SetThreadPriority(static_cast<HANDLE>(portThread.native_handle()), THREAD_PRIORITY_HIGHEST);
-   portThread.detach();
-   controller.menu.startMenu();
-   if (controller.menu.startDecidingScreen()) {
-	   controller.doFFT();
-	   controller.graph();
-   }
-   else {
-       std::cout << "Reset\n";
-   }
-
-   return 0;
+	while (true) {
+		Controller controller;
+		bool finished = false;
+		bool everythingFinished = true;
+		controller.createWindow();
+		while (!finished) {
+			controller.initController();
+			controller.initMenu();
+			std::thread portThread(&Controller::startPort, &controller);
+			SetThreadPriority(static_cast<HANDLE>(portThread.native_handle()), THREAD_PRIORITY_HIGHEST);
+			portThread.detach();
+			controller.menu.startMenu();
+			if (controller.menu.startDecidingScreen()) {
+				finished = true;
+			}
+		}
+		if (*(controller.portFinished)) {
+			controller.doFourierTransform();
+			everythingFinished = controller.graph();
+		}
+		if(everythingFinished) {
+			break;
+		}
+	}
+	return 0;
 }
-
-
-

@@ -16,12 +16,13 @@ struct Timer {
     
     Timer() = default;
     Timer(std::shared_ptr<std::atomic<bool>> isPause, std::shared_ptr<std::mutex> lock, std::shared_ptr<std::condition_variable> condVar, std::shared_ptr<std::atomic<bool>> isRunning);
-    ~Timer();
+    ~Timer() = default;
     void startTimer();
     void startTimerSynchronized();
     void stopTimer();
     float getDurationSynchronized();
 	float getCurrentDuration();
+   
 private:
     std::shared_ptr<std::atomic<bool>> isPause;
 	std::shared_ptr<std::condition_variable> condVar;
@@ -34,14 +35,15 @@ public:
     Controller();
     ~Controller();
     void initMenu();
+    void initController();
     void startPort();
-    void doDFT();
-    void doFFT();
-    void graph();
+    void doFourierTransform();
+    bool graph();
     void createWindow();
 	Menu& menu;
     float** audioFunction;
 	std::complex<float>** transformedData;
+	std::shared_ptr<std::atomic<bool>> portFinished;
 
 private:
 
@@ -55,9 +57,9 @@ private:
 
     std::shared_ptr<std::atomic<bool>>isPause;
 	std::shared_ptr<std::atomic<bool>> isRunning;
-	std::shared_ptr<std::atomic<bool>> portFinished;
     std::shared_ptr<std::mutex> lock;
     std::shared_ptr<std::condition_variable> condVar;
+    std::shared_ptr<std::atomic<bool>> portIsCompleted;
     int *transformLengths;
     int functionLength;
 	int inChannelCount;
